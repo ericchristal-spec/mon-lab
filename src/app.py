@@ -6,13 +6,14 @@ import socket
 app = Flask(__name__)
 
 
-@app.route('/api/v1/details')
-def details():
+@app.route('/api/v1/info')
+def info():
     return jsonify({
         'time': datetime.datetime.now().strftime("%I:%M%p on %B %d, %Y"),
         'hostname': socket.gethostname(),
         'message': 'You are doing great, human !',
-        'message': 'Go, Ricky go !!!!!!!! ;-) <3'
+        'message': 'Go, Ricky go !!!!!!!! ;-) <3',
+        'deployed_on': 'kubernetes'
 
     })
 
