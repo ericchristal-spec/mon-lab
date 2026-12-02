@@ -42,6 +42,6 @@ jobs:
         run: |
           argocd login https://argocd-server.argocd \
             --insecure --grpc-web --username admin \
-            --password ${{ secrets.ARCOCD_TOKEN }}
+            --password ${{ secrets.ARGOCD_TOKEN }}
           argocd app sync argocd/python-app
 
