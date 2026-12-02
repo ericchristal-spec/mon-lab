@@ -9,6 +9,8 @@ on:
 
 jobs:
   ci:
+    outputs:
+      commit_id: ${{ env.sha_short }}
     runs-on: ubuntu-latest
     steps:
       - name: Declare some variables
@@ -30,13 +32,29 @@ jobs:
   cd:
     needs: ci
     runs-on: self-hosted
+
     steps:
+
+      - uses: actions/checkout@v3
+
+      - name: Modify values file
+        shell: bash
+        run: |
+          echo ${{needs.ci.outputs.commit_id}}
+          sed -i -E '/^image:/,/^[^[:space:]]/ s/^([[:space:]]*tag:[[:space:]]*).*/\1"${{needs.ci.outputs.commit_id}}"/' charts/python-app/values.yaml
+
+      - name: Commit changes
+        uses: EndBug/add-and-commit@v9
+        with:
+          message: 'Tag image updated in values.yaml'  
+
       - name: Install argocd
         shell: bash
         run: |
           sudo curl -ksSL -O https://argocd-server.argocd/download/argocd-linux-amd64
           sudo chmod +x argocd-linux-amd64
           sudo mv argocd-linux-amd64 /usr/local/bin/argocd
+
       - name: Arcocd app sync
         shell: bash
         run: |
