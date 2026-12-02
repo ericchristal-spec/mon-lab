@@ -31,6 +31,12 @@ jobs:
     needs: ci
     runs-on: self-hosted
     steps:
+      - name: Install argocd
+        shell: bash
+        run: |
+          curl -ksSL -o https://argocd-server.argocd/download/argocd-linux-amd64
+          chmod +x argocd-linux-amd64
+          mv argocd-linux-amd64 /usr/local/bin/argocd
       - name: Arcocd app sync
         shell: bash
         run: |
