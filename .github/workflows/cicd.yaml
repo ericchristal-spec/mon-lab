@@ -40,7 +40,7 @@ jobs:
       - name: Arcocd app sync
         shell: bash
         run: |
-          argocd login https://argocd-server.argocd \
+          argocd login argocd-server.argocd \
             --insecure --grpc-web --username admin \
             --password ${{ secrets.ARGOCD_TOKEN }}
           argocd app sync argocd/python-app
