@@ -1,3 +1,0 @@
-# CVE acceptées temporairement (une par ligne, avec la raison et une date de revue).
-# Exemple :
-# CVE-2025-12345  # non exploitable ici (binaire absent du runtime) - revoir le 2027-01-15
