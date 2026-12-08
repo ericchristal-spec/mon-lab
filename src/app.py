@@ -12,7 +12,7 @@ def info():
         'time': datetime.datetime.now().strftime("%I:%M%p on %B %d, %Y"),
         'hostname': socket.gethostname(),
         'message': 'You are doing great, human !',
-        'message': 'Go, Ricky go !!!!!!!! ;-) <3',
+        'message': 'Go, Ricky go !!!!!!!!? ;-) <3',
         'deployed_on': 'kubernetes'
 
     })
