@@ -86,7 +86,7 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
-          trivyignores: .trivyignore
+            #trivyignores: .trivyignore
           skip-setup-trivy: true   # Trivy est déjà installé par l'étape précédente
 
       # On n'arrive ici que si la gate est passée
