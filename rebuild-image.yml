@@ -1,0 +1,109 @@
+name: Rebuild image (patchs de sécurité)
+
+on:
+  # 1) Planifié : tous les lundis à 03:17 UTC (le cron GitHub est toujours en UTC)
+  schedule:
+    - cron: "17 3 * * 1"
+  # 2) À chaque modif du Dockerfile ou du code sur main
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - "app/**"
+      - ".github/workflows/rebuild-image.yml"
+  # 3) Manuel, depuis l'onglet Actions (utile en cas de CVE urgente)
+  workflow_dispatch:
+
+# Évite deux builds simultanés de la même image
+concurrency:
+  group: rebuild-image
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-scan-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read          # lire le dépôt
+      packages: write         # pousser sur GHCR avec GITHUB_TOKEN
+      security-events: write  # publier le rapport Trivy dans l'onglet Security
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Calcule les tags : ghcr.io/<owner>/<repo>:AAAAMMJJ-<sha court>
+      # (metadata-action met le nom en minuscules, obligatoire sur GHCR)
+      - name: Tags et labels OCI
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}
+          tags: |
+            type=raw,value={{date 'YYYYMMDD'}}-{{sha}}
+
+      # Build local uniquement : on ne pousse rien tant que le scan n'est pas passé
+      - name: Build (base fraîche, sans cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          pull: true        # re-télécharge l'image de base => récupère ses patchs
+          no-cache: true    # ignore le cache => le apt-get upgrade est vraiment rejoué
+          load: true        # charge l'image dans le Docker local du runner
+          push: false
+          tags: |
+            scan-target:${{ github.sha }}
+            ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      # Scan n°1 : rapport complet, ne bloque jamais, visible dans Security > Code scanning
+      - name: Trivy - rapport SARIF
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: scan-target:${{ github.sha }}
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH,MEDIUM
+          exit-code: "0"
+
+      - name: Publier le rapport dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-results.sarif
+
+      # Scan n°2 : la "gate". Échoue si CRITICAL/HIGH ET qu'un correctif existe
+      - name: Trivy - gate (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: scan-target:${{ github.sha }}
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+          skip-setup-trivy: true   # Trivy est déjà installé par l'étape précédente
+
+      # On n'arrive ici que si la gate est passée
+      - name: Login GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push vers GHCR
+        run: |
+          echo "${{ steps.meta.outputs.tags }}" | xargs -n1 docker push
+
+      - name: Résumé
+        run: |
+          echo "### Image publiée" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.meta.outputs.tags }}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
